@@ -4,7 +4,7 @@
 
 ---
 
-<img src="https://raw.githubusercontent.com/Cnfte/vrchat-video-tools/refs/heads/main/assets/%7B1E5279BF-08EC-49B3-937D-2F29B4453AB2%7D.png" alt="VRC-VideoTools Logo" width="610" height="430">
+<img src="https://github.com/Cnfte/vrchat-video-tools/blob/1f9372b66f6101841a1daba03ae0ff209a64116e/assets/%7B7F2C5A9A-0FD1-479B-9E3F-22C4032422C3%7D.png" alt="VRC-VideoTools Logo" width="610" height="430">
 
 ---
 
