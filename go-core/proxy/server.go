@@ -197,18 +197,48 @@ func (s *ProxyServer) handlePlayer(w http.ResponseWriter, r *http.Request) {
 }
 
 func detectLocalIPs() []string {
-	var ips []string
-	addrs, err := net.InterfaceAddrs()
+	ifaces, err := net.Interfaces()
 	if err != nil {
 		return []string{"127.0.0.1"}
 	}
-	for _, addr := range addrs {
-		if ipNet, ok := addr.(*net.IPNet); ok && !ipNet.IP.IsLoopback() {
-			if ipNet.IP.To4() != nil {
-				ips = append(ips, ipNet.IP.String())
+
+	var primaryLAN []string
+	var fallbackIPs []string
+
+	for _, iface := range ifaces {
+		// 仅采集处于启用状态且非回环的物理/有效网卡
+		if (iface.Flags&net.FlagUp) == 0 || (iface.Flags&net.FlagLoopback) != 0 {
+			continue
+		}
+		addrs, err := iface.Addrs()
+		if err != nil {
+			continue
+		}
+		for _, addr := range addrs {
+			ipNet, ok := addr.(*net.IPNet)
+			if !ok || ipNet.IP.IsLoopback() {
+				continue
+			}
+			v4 := ipNet.IP.To4()
+			if v4 == nil {
+				continue
+			}
+			// 过滤断开连接产生的 169.254.x.x (APIPA) 与虚拟代理 TUN 段 198.18.0.0/15
+			if v4.IsLinkLocalUnicast() || (v4[0] == 198 && (v4[1] == 18 || v4[1] == 19)) {
+				continue
+			}
+			ipStr := v4.String()
+			if v4[0] == 192 && v4[1] == 168 {
+				primaryLAN = append(primaryLAN, ipStr)
+			} else if v4[0] == 10 || (v4[0] == 172 && v4[1] >= 16 && v4[1] <= 31) {
+				fallbackIPs = append(fallbackIPs, ipStr)
+			} else {
+				fallbackIPs = append(fallbackIPs, ipStr)
 			}
 		}
 	}
+
+	ips := append(primaryLAN, fallbackIPs...)
 	if len(ips) == 0 {
 		ips = append(ips, "127.0.0.1")
 	}

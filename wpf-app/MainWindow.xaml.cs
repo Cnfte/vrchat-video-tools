@@ -48,7 +48,7 @@ namespace VRCVideoTools.App
         {
             bool maximized = WindowState == WindowState.Maximized;
             RootMarginGrid.Margin = maximized ? new Thickness(0) : new Thickness(16);
-            WindowShellBorder.CornerRadius = maximized ? new CornerRadius(0) : new CornerRadius(18);
+            WindowShellBorder.CornerRadius = maximized ? new CornerRadius(0) : new CornerRadius(16);
             WindowShellBorder.BorderThickness = maximized ? new Thickness(0) : new Thickness(1);
         }
 
@@ -56,7 +56,7 @@ namespace VRCVideoTools.App
         {
             if (e.ClickCount == 2)
             {
-                ToggleMaximize();
+                WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
                 return;
             }
             if (e.ButtonState == MouseButtonState.Pressed)
@@ -67,14 +67,18 @@ namespace VRCVideoTools.App
 
         private void MinimizeBtn_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
 
-        private void MaximizeBtn_Click(object sender, RoutedEventArgs e) => ToggleMaximize();
-
-        private void ToggleMaximize()
-        {
-            WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
-        }
-
         private void CloseBtn_Click(object sender, RoutedEventArgs e) => Close();
+
+        private void ToggleRelayBtn_Click(object sender, RoutedEventArgs e)
+        {
+            bool expanding = RelayDrawerPanel.Visibility != Visibility.Visible;
+            RelayDrawerPanel.Visibility = expanding ? Visibility.Visible : Visibility.Collapsed;
+            ToggleRelayLabel.Text = expanding ? "收起" : "中继";
+            if (expanding && Height < 620)
+            {
+                Height = 620;
+            }
+        }
 
         #region Custom Frameless Edge Resize Handlers
         private void ResizeLeft_DragDelta(object sender, DragDeltaEventArgs e)
@@ -122,32 +126,22 @@ namespace VRCVideoTools.App
 
         private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
         {
-            Log("正在初始化流媒体引擎与网络探测...");
+            Log("正在初始化流媒体引擎...");
             bool ok = await _processManager.EnsureRunningAsync(_apiClient);
             if (ok)
             {
-                var greenBrush = new SolidColorBrush(Color.FromRgb(136, 201, 157));
-                CoreStatusBadge.Background = new SolidColorBrush(Color.FromRgb(25, 39, 30));
-                CoreStatusBadge.BorderBrush = new SolidColorBrush(Color.FromRgb(40, 62, 48));
-                CoreStatusIcon.Symbol = SymbolRegular.CheckmarkCircle16;
-                CoreStatusIcon.Foreground = greenBrush;
-                CoreStatusText.Text = "引擎在线 · :9527";
-                CoreStatusText.Foreground = greenBrush;
-                Log("Go 核心引擎运行正常，端口: 9527");
+                CoreStatusDot.Fill = new SolidColorBrush(Color.FromRgb(136, 201, 157));
+                CoreStatusDot.ToolTip = "Go 内核就绪 (:9527)";
+                Log("Go 核心引擎就绪，端口: 9527");
 
                 await RefreshEngineStatusAsync();
             }
             else
             {
-                var redBrush = new SolidColorBrush(Color.FromRgb(232, 139, 136));
-                CoreStatusBadge.Background = new SolidColorBrush(Color.FromRgb(42, 24, 25));
-                CoreStatusBadge.BorderBrush = new SolidColorBrush(Color.FromRgb(68, 37, 39));
-                CoreStatusIcon.Symbol = SymbolRegular.ErrorCircle16;
-                CoreStatusIcon.Foreground = redBrush;
-                CoreStatusText.Text = "引擎未启动";
-                CoreStatusText.Foreground = redBrush;
-                Log("警告: 未检测到 Go 核心后端，请检查 vrc-video-core.exe 是否存在");
-                ShowInfo("服务异常", "Go 核心服务未能启动，解析与中继功能可能不可用。", NoticeLevel.Error);
+                CoreStatusDot.Fill = new SolidColorBrush(Color.FromRgb(232, 139, 136));
+                CoreStatusDot.ToolTip = "Go 内核未启动";
+                Log("警告: 未检测到 Go 核心后端");
+                ShowInfo("Go 核心服务未能启动，请检查 vrc-video-core.exe。", NoticeLevel.Error);
             }
         }
 
@@ -180,14 +174,6 @@ namespace VRCVideoTools.App
             }
         }
 
-        private string GetSelectedPlatformHint()
-        {
-            if (PlatformBiliRadio.IsChecked == true) return "bilibili";
-            if (PlatformDouyinRadio.IsChecked == true) return "douyin";
-            if (PlatformKuaishouRadio.IsChecked == true) return "kuaishou";
-            return "auto";
-        }
-
         private async void PasteAndParseBtn_Click(object sender, RoutedEventArgs e)
         {
             try
@@ -196,18 +182,18 @@ namespace VRCVideoTools.App
 
                 if (string.IsNullOrWhiteSpace(clipText))
                 {
-                    ShowInfo("剪贴板为空", "未能读取到文本，请先复制视频分享链接或口令。", NoticeLevel.Warning);
+                    ShowInfo("剪贴板为空，请先复制视频链接或口令。", NoticeLevel.Warning);
                     return;
                 }
 
                 UrlTextBox.Text = clipText;
-                Log($"已从剪贴板读取并覆盖输入: {clipText}");
+                Log($"读取剪贴板: {clipText}");
 
                 await ExecuteParseAsync(clipText, autoCopyDirect: true);
             }
             catch (Exception ex)
             {
-                ShowInfo("剪贴板读取异常", ex.Message, NoticeLevel.Error);
+                ShowInfo($"剪贴板读取异常: {ex.Message}", NoticeLevel.Error);
             }
         }
 
@@ -216,7 +202,7 @@ namespace VRCVideoTools.App
             var text = UrlTextBox.Text?.Trim();
             if (string.IsNullOrEmpty(text))
             {
-                ShowInfo("输入为空", "请输入或粘贴视频分享链接后再解析。", NoticeLevel.Warning);
+                ShowInfo("请先输入或粘贴视频链接。", NoticeLevel.Warning);
                 return;
             }
             await ExecuteParseAsync(text, autoCopyDirect: false);
@@ -237,20 +223,20 @@ namespace VRCVideoTools.App
         private async Task ExecuteParseAsync(string rawText, bool autoCopyDirect = false)
         {
             SetLoadingState(true);
-            ShowInfo("正在解析", "正在通过 Go 并发引擎提取直链…", NoticeLevel.Info);
+            ShowInfo("正在解析视频直链…", NoticeLevel.Info);
             Log($"开始解析: {rawText}");
 
             try
             {
-                var hint = GetSelectedPlatformHint();
-                var info = await _apiClient.ParseAsync(rawText, hint);
+                var info = await _apiClient.ParseAsync(rawText, "auto");
                 _currentInfo = info;
 
+                EmptyStatePanel.Visibility = Visibility.Collapsed;
+                ResultCardPanel.Visibility = Visibility.Visible;
+
                 TitleTextBlock.Text = info.Title;
-                AuthorTextBlock.Text = $"创作者: {info.Author}";
-                PlatformBadgeText.Text = info.PlatformName;
                 DurationText.Text = info.DurationStr;
-                DurationBadge.Visibility = Visibility.Visible;
+                DurationBadge.Visibility = string.IsNullOrEmpty(info.DurationStr) ? Visibility.Collapsed : Visibility.Visible;
 
                 LoadImageAsync(CoverImage, info.CoverUrl, CoverPlaceholder);
                 LoadImageAsync(AuthorAvatarImage, info.AuthorAvatar, null);
@@ -263,10 +249,11 @@ namespace VRCVideoTools.App
                         QualityComboBox.Items.Add(q.DisplayText);
                     }
                     QualityComboBox.SelectedIndex = 0;
+                    QualityComboBox.Visibility = info.Qualities.Count > 1 ? Visibility.Visible : Visibility.Visible;
                 }
                 else
                 {
-                    QualityComboBox.Items.Add(string.IsNullOrEmpty(info.Quality) ? "高清 1080P/720P" : info.Quality);
+                    QualityComboBox.Items.Add(string.IsNullOrEmpty(info.Quality) ? "默认直链" : info.Quality);
                     QualityComboBox.SelectedIndex = 0;
                 }
 
@@ -276,36 +263,27 @@ namespace VRCVideoTools.App
                 if (autoCopyDirect)
                 {
                     string targetUrl = DirectUrlTextBox.Text?.Trim() ?? string.Empty;
-                    if (!string.IsNullOrEmpty(targetUrl))
+                    if (!string.IsNullOrEmpty(targetUrl) && await NativeClipboard.SetTextAsync(targetUrl))
                     {
-                        bool copied = await NativeClipboard.SetTextAsync(targetUrl);
-                        if (copied)
-                        {
-                            Log($"[自动复制] 免防盗链直链已写入剪贴板: {targetUrl}");
-                            ShowInfo("解析完成并已复制", $"【{info.PlatformName}】直链已写入剪贴板，回到 VRChat 按 Ctrl+V 即可播放。", NoticeLevel.Success);
-                            AnimateCopyFeedback(CopyDirectBtn, CopyDirectLabel, CopyDirectIcon, "复制直链", SymbolRegular.Copy24);
-                        }
-                        else
-                        {
-                            Log("自动写入剪贴板受限，请手动点击【复制直链】");
-                            ShowInfo("解析完成", $"已成功解析【{info.PlatformName}】直链，可点击【复制直链】复制。", NoticeLevel.Success);
-                        }
+                        Log($"[自动复制] 直链已写入剪贴板: {targetUrl}");
+                        ShowInfo($"【{info.PlatformName}】已解析并自动复制直链，回 VRChat 按 Ctrl+V 即可播放。", NoticeLevel.Success);
+                        AnimateCopyFeedback(CopyDirectBtn, CopyDirectLabel, CopyDirectIcon, "复制直链", SymbolRegular.Copy24);
                     }
                     else
                     {
-                        ShowInfo("解析完成", $"已成功解析【{info.PlatformName}】直链，可点击【复制直链】复制。", NoticeLevel.Success);
+                        ShowInfo($"【{info.PlatformName}】解析完成，请点击「复制直链」。", NoticeLevel.Success);
                     }
                 }
                 else
                 {
                     Log($"解析成功: [{info.PlatformName}] {info.Title}");
-                    ShowInfo("解析完成", $"已成功解析【{info.PlatformName}】直链，可点击【复制直链】直接播放。", NoticeLevel.Success);
+                    ShowInfo($"【{info.PlatformName}】解析完成，可点击「复制直链」。", NoticeLevel.Success);
                 }
             }
             catch (Exception ex)
             {
-                Log($"解析错误: {ex.Message}");
-                ShowInfo("解析失败", ex.Message, NoticeLevel.Error);
+                Log($"解析失败: {ex.Message}");
+                ShowInfo($"解析失败: {ex.Message}", NoticeLevel.Error);
             }
             finally
             {
@@ -319,7 +297,6 @@ namespace VRCVideoTools.App
 
             string targetPlayUrl = _currentInfo.PlayUrl;
             double selectedSizeMb = _currentInfo.SizeMB;
-            string selectedLabel = _currentInfo.Quality;
 
             int selIdx = QualityComboBox.SelectedIndex;
             if (_currentInfo.Qualities != null && selIdx >= 0 && selIdx < _currentInfo.Qualities.Count)
@@ -327,23 +304,11 @@ namespace VRCVideoTools.App
                 var q = _currentInfo.Qualities[selIdx];
                 targetPlayUrl = q.Url;
                 selectedSizeMb = q.SizeMB;
-                selectedLabel = q.Label;
             }
 
-            if (selectedSizeMb > 0)
-            {
-                QualityBadgeText.Text = $"{selectedSizeMb:F1} MB";
-                QualityBadge.Visibility = Visibility.Visible;
-            }
-            else if (!string.IsNullOrEmpty(selectedLabel))
-            {
-                QualityBadgeText.Text = selectedLabel.Split(' ')[0];
-                QualityBadge.Visibility = Visibility.Visible;
-            }
-            else
-            {
-                QualityBadge.Visibility = Visibility.Collapsed;
-            }
+            string meta = $"{_currentInfo.Author} · {_currentInfo.PlatformName}";
+            if (selectedSizeMb > 0) meta += $" · {selectedSizeMb:F1} MB";
+            MetaInfoTextBlock.Text = meta;
 
             DirectUrlTextBox.Text = targetPlayUrl;
 
@@ -366,19 +331,19 @@ namespace VRCVideoTools.App
             var url = DirectUrlTextBox.Text?.Trim();
             if (string.IsNullOrEmpty(url))
             {
-                ShowInfo("未就绪", "尚未解析视频，请先粘贴链接并解析。", NoticeLevel.Warning);
+                ShowInfo("尚未解析视频，请先粘贴链接并解析。", NoticeLevel.Warning);
                 return;
             }
 
             if (await NativeClipboard.SetTextAsync(url))
             {
-                Log($"已复制官方免防盗链直链到剪贴板: {url}");
-                ShowInfo("复制成功", "免防盗链直链已复制！可直接粘贴进 VRChat 播放器。", NoticeLevel.Success);
+                Log($"已复制直链: {url}");
+                ShowInfo("已复制免防盗链直链。", NoticeLevel.Success);
                 AnimateCopyFeedback(CopyDirectBtn, CopyDirectLabel, CopyDirectIcon, "复制直链", SymbolRegular.Copy24);
             }
             else
             {
-                ShowInfo("复制失败", "剪贴板暂时被占用，请重试。", NoticeLevel.Error);
+                ShowInfo("剪贴板暂时被占用，请重试。", NoticeLevel.Error);
             }
         }
 
@@ -387,31 +352,36 @@ namespace VRCVideoTools.App
             var url = VrcUrlTextBox.Text?.Trim();
             if (string.IsNullOrEmpty(url))
             {
-                ShowInfo("未就绪", "中继流地址为空，请先解析视频。", NoticeLevel.Warning);
+                ShowInfo("中继流地址为空，请先解析视频。", NoticeLevel.Warning);
                 return;
             }
 
             if (await NativeClipboard.SetTextAsync(url))
             {
-                Log($"已复制 VRChat 局域网中继流到剪贴板: {url}");
-                ShowInfo("复制中继成功", "局域网中继流已复制！适用于网络隔离房间同步。", NoticeLevel.Success);
+                Log($"已复制中继流: {url}");
+                ShowInfo("已复制局域网中继同步流。", NoticeLevel.Success);
                 AnimateCopyFeedback(CopyVrcBtn, CopyVrcLabel, CopyVrcIcon, "复制中继", SymbolRegular.Share24);
             }
             else
             {
-                ShowInfo("复制失败", "剪贴板暂时被占用，请重试。", NoticeLevel.Error);
+                ShowInfo("剪贴板暂时被占用，请重试。", NoticeLevel.Error);
             }
         }
 
         private async void CopyTitleBtn_Click(object sender, RoutedEventArgs e)
         {
             var title = TitleTextBlock.Text;
-            if (!string.IsNullOrEmpty(title) && title != "等待视频链接，点击上方「粘贴并解析」即可秒出直链")
+            if (!string.IsNullOrEmpty(title))
             {
                 if (await NativeClipboard.SetTextAsync(title))
                 {
-                    ShowInfo("已复制标题", title, NoticeLevel.Success);
-                    AnimateCopyFeedback(CopyTitleBtn, CopyTitleLabel, null, "复制视频标题", SymbolRegular.DocumentCopy24);
+                    ShowInfo($"已复制标题: {title}", NoticeLevel.Success);
+                    if (CopyTitleIcon != null)
+                    {
+                        CopyTitleIcon.Symbol = SymbolRegular.Checkmark24;
+                        await Task.Delay(1200);
+                        CopyTitleIcon.Symbol = SymbolRegular.DocumentCopy24;
+                    }
                 }
             }
         }
@@ -426,18 +396,18 @@ namespace VRCVideoTools.App
 
             if (string.IsNullOrEmpty(directUrl))
             {
-                ShowInfo("请先解析", "当前没有可测试的直链，请先解析视频。", NoticeLevel.Warning);
+                ShowInfo("当前没有可试播的直链。", NoticeLevel.Warning);
                 return;
             }
 
             try
             {
                 Process.Start(new ProcessStartInfo(directUrl) { UseShellExecute = true });
-                Log($"已在浏览器中打开直链试播: {directUrl}");
+                Log($"浏览器打开直链试播: {directUrl}");
             }
             catch (Exception ex)
             {
-                ShowInfo("打开浏览器失败", ex.Message, NoticeLevel.Error);
+                ShowInfo($"打开浏览器失败: {ex.Message}", NoticeLevel.Error);
             }
         }
 
@@ -447,16 +417,16 @@ namespace VRCVideoTools.App
             DirectUrlTextBox.Clear();
             VrcUrlTextBox.Clear();
             QualityComboBox.Items.Clear();
-            TitleTextBlock.Text = "等待视频链接，点击上方「粘贴并解析」即可秒出直链";
-            AuthorTextBlock.Text = "创作者: --";
-            PlatformBadgeText.Text = "待解析";
-            QualityBadge.Visibility = Visibility.Collapsed;
+            TitleTextBlock.Text = string.Empty;
+            MetaInfoTextBlock.Text = "--";
             DurationBadge.Visibility = Visibility.Collapsed;
             CoverImage.Source = null;
             AuthorAvatarImage.Source = null;
             CoverPlaceholder.Visibility = Visibility.Visible;
+            ResultCardPanel.Visibility = Visibility.Collapsed;
+            EmptyStatePanel.Visibility = Visibility.Visible;
             _currentInfo = null;
-            ShowInfo("已清空", "输入与当前结果已重置。", NoticeLevel.Info);
+            ShowInfo("已清空。", NoticeLevel.Info);
         }
 
         private void SetLoadingState(bool loading)
@@ -464,12 +434,12 @@ namespace VRCVideoTools.App
             PasteAndParseBtn.IsEnabled = !loading;
             ParseBtn.IsEnabled = !loading;
             UrlTextBox.IsEnabled = !loading;
-            ParseBtnLabel.Text = loading ? "解析中…" : "解析";
+            ParseBtnLabel.Text = loading ? "解析中" : "解析";
 
             if (loading)
             {
                 LoadingIndicatorBar.Visibility = Visibility.Visible;
-                var shimmerAnim = new DoubleAnimation(-180, 960, TimeSpan.FromMilliseconds(1100))
+                var shimmerAnim = new DoubleAnimation(-160, 760, TimeSpan.FromMilliseconds(950))
                 {
                     RepeatBehavior = RepeatBehavior.Forever,
                     EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut }
@@ -483,10 +453,9 @@ namespace VRCVideoTools.App
             }
         }
 
-        private void ShowInfo(string title, string message, NoticeLevel level)
+        private void ShowInfo(string message, NoticeLevel level)
         {
-            StatusToastTitle.Text = title;
-            StatusToastMessage.Text = message;
+            StatusToastText.Text = message;
 
             switch (level)
             {
@@ -511,14 +480,14 @@ namespace VRCVideoTools.App
                 default:
                     StatusToastIcon.Symbol = SymbolRegular.Info24;
                     StatusToastIcon.Foreground = new SolidColorBrush(Color.FromRgb(156, 188, 227));
-                    StatusToastBorder.Background = new SolidColorBrush(Color.FromRgb(24, 24, 28));
-                    StatusToastBorder.BorderBrush = new SolidColorBrush(Color.FromRgb(41, 40, 47));
+                    StatusToastBorder.Background = new SolidColorBrush(Color.FromRgb(23, 23, 27));
+                    StatusToastBorder.BorderBrush = new SolidColorBrush(Color.FromRgb(39, 38, 44));
                     break;
             }
 
             try
             {
-                var slideAnim = new DoubleAnimation(6.0, 0.0, TimeSpan.FromMilliseconds(220))
+                var slideAnim = new DoubleAnimation(5.0, 0.0, TimeSpan.FromMilliseconds(200))
                 {
                     EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
                 };
@@ -538,11 +507,11 @@ namespace VRCVideoTools.App
         {
             try
             {
-                var opacityAnim = new DoubleAnimation(0.25, 1.0, TimeSpan.FromMilliseconds(260))
+                var opacityAnim = new DoubleAnimation(0.25, 1.0, TimeSpan.FromMilliseconds(240))
                 {
                     EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
                 };
-                var translateAnim = new DoubleAnimation(12.0, 0.0, TimeSpan.FromMilliseconds(260))
+                var translateAnim = new DoubleAnimation(10.0, 0.0, TimeSpan.FromMilliseconds(240))
                 {
                     EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
                 };
@@ -567,7 +536,7 @@ namespace VRCVideoTools.App
             {
                 if (btn.RenderTransform is ScaleTransform scale)
                 {
-                    var bounceAnim = new DoubleAnimation(0.93, 1.0, TimeSpan.FromMilliseconds(220))
+                    var bounceAnim = new DoubleAnimation(0.94, 1.0, TimeSpan.FromMilliseconds(200))
                     {
                         EasingFunction = new BackEase { Amplitude = 0.35, EasingMode = EasingMode.EaseOut }
                     };
@@ -578,7 +547,7 @@ namespace VRCVideoTools.App
                 label.Text = "已复制";
                 if (icon != null) icon.Symbol = SymbolRegular.Checkmark24;
 
-                await Task.Delay(1300);
+                await Task.Delay(1200);
 
                 if (_copyAnimTokens.TryGetValue(btn, out int cur) && cur == token)
                 {
